@@ -43,7 +43,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                 <tr key={o.id}>
                   <td>#{o.number}</td>
                   <td>{o.createdAt.toLocaleDateString("en-US")}</td>
-                  <td>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</td>
+                  <td>{o.items.map((i) => `${i.quantity} × ${i.name}${i.size ? ` (${i.size})` : ""}`).join(", ")}</td>
                   <td><span className={`badge badge-${o.status}`}>{o.status.toLowerCase()}</span></td>
                   <td>{formatUSD(o.totalCents)}</td>
                 </tr>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { orders, products } from "@/db/schema";
+import { orders, productVariants } from "@/db/schema";
 import { stripe } from "@/lib/stripe";
 import { sendEmail } from "@/lib/email";
 import { formatUSD } from "@/lib/money";
@@ -60,15 +60,16 @@ async function markPaid(session: Stripe.Checkout.Session) {
     }).where(and(eq(orders.id, orderId), eq(orders.status, "PENDING"))).returning();
     if (!updated) return null;
     for (const item of existing.items) {
-      await tx.update(products).set({ stock: sql`greatest(${products.stock} - ${item.quantity}, 0)` })
-        .where(and(eq(products.id, item.productId), isNotNull(products.stock)));
+      if (!item.variantId) continue;
+      await tx.update(productVariants).set({ stock: sql`greatest(${productVariants.stock} - ${item.quantity}, 0)` })
+        .where(and(eq(productVariants.id, item.variantId), isNotNull(productVariants.stock)));
     }
     return { ...updated, items: existing.items };
   });
   if (!order) return;
 
   if (order.email) {
-    const lines = order.items.map((i) => `${i.quantity} × ${i.name} — ${formatUSD(i.unitPriceCents * i.quantity)}`).join("\n");
+    const lines = order.items.map((i) => `${i.quantity} × ${i.name}${i.size ? ` (${i.size})` : ""} — ${formatUSD(i.unitPriceCents * i.quantity)}`).join("\n");
     await sendEmail(order.email, `Your Nyumbani order #${order.number}`,
       `Asante for your order!\n\n${lines}\n\nTotal paid: ${formatUSD(order.totalCents)}\n\nWe'll email you again when it ships.`);
   }

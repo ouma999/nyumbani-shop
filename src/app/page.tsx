@@ -3,15 +3,18 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { categories as C, products as P } from "@/db/schema";
 import { ProductCard } from "@/components/ProductCard";
+import { withSizes } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const categories = await db.query.categories.findMany({
+  const categoriesRaw = await db.query.categories.findMany({
     orderBy: asc(C.sortOrder),
     with: { products: { where: eq(P.active, true), orderBy: [asc(P.createdAt), asc(P.name)], limit: 6 } },
   });
-  const featured = await db.select().from(P).where(and(eq(P.active, true), eq(P.featured, true))).orderBy(asc(P.createdAt), asc(P.name)).limit(6);
+  const categories = await Promise.all(categoriesRaw.map(async (c) => ({ ...c, products: await withSizes(c.products) })));
+  const featuredRaw = await db.select().from(P).where(and(eq(P.active, true), eq(P.featured, true))).orderBy(asc(P.createdAt), asc(P.name)).limit(6);
+  const featured = await withSizes(featuredRaw);
   const tea = categories.find((c) => c.slug === "tea-and-coffee");
   const crafts = categories.find((c) => c.slug === "crafts");
   const spices = categories.find((c) => c.slug === "spices");

@@ -2,8 +2,9 @@
 // PRICES ARE SAMPLES ONLY. Change them in /admin before you go live.
 // Safe to re-run: existing categories are updated, existing products are left alone.
 import "./env";
+import { eq } from "drizzle-orm";
 import { db } from "../src/lib/db";
-import { categories, products } from "../src/db/schema";
+import { categories, products, productVariants } from "../src/db/schema";
 
 const slugify = (s: string) =>
   s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -139,6 +140,18 @@ async function main() {
       }).onConflictDoNothing({ target: products.slug });
     }
   }
+
+  // Give every product that doesn't yet have a size option one, from its own size/price/stock.
+  // This keeps fresh databases working after the variants table was introduced.
+  const all = await db.select().from(products);
+  for (const p of all) {
+    const existing = await db.query.productVariants.findFirst({ where: eq(productVariants.productId, p.id) });
+    if (existing) continue;
+    await db.insert(productVariants).values({
+      productId: p.id, label: p.size || "Standard", priceCents: p.priceCents, stock: p.stock, sortOrder: 0,
+    });
+  }
+
   const count = await db.$count(products);
   console.log(`Seeded ${aisles.length} aisles, ${count} products in total`);
   process.exit(0);

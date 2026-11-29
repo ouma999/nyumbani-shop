@@ -22,7 +22,7 @@ export default async function Success({ searchParams }: { searchParams: Promise<
           <p className="muted">Order #{order.number}. A receipt is on its way to your email.</p>
           <div className="summary" style={{ textAlign: "left", marginTop: 24 }}>
             {order.items.map((i) => (
-              <div className="summary-row" key={i.id}><span>{i.quantity} × {i.name}</span><span>{formatUSD(i.unitPriceCents * i.quantity)}</span></div>
+              <div className="summary-row" key={i.id}><span>{i.quantity} × {i.name}{i.size ? ` (${i.size})` : ""}</span><span>{formatUSD(i.unitPriceCents * i.quantity)}</span></div>
             ))}
             <div className="summary-row summary-total"><span>Subtotal</span><span>{formatUSD(order.subtotalCents)}</span></div>
           </div>

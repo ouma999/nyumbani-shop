@@ -5,6 +5,7 @@ import { categories as C, products as P } from "@/db/schema";
 import { ProductCard } from "@/components/ProductCard";
 import { StoryVideo } from "@/components/StoryVideo";
 import { stories } from "@/lib/stories";
+import { withSizes } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "All departments" };
@@ -50,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const rows = await db.select({ p: P }).from(P).innerJoin(C, eq(P.categoryId, C.id))
     .where(and(eq(P.active, true), or(ilike(P.name, like), ilike(C.name, like))))
     .orderBy(desc(P.featured), asc(P.name));
-  const products = rows.map((r) => r.p);
+  const products = await withSizes(rows.map((r) => r.p));
   return (
     <main className="wrap">
       <div className="section-head"><h2>Results for “{term}”</h2><span className="muted">{products.length} items</span></div>

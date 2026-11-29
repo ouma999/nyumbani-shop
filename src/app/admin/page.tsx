@@ -16,7 +16,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { saved } = await searchParams;
   const [orders, products] = await Promise.all([
     db.query.orders.findMany({ where: ne(O.status, "PENDING"), with: { items: true }, orderBy: desc(O.createdAt), limit: 50 }),
-    db.query.products.findMany({ with: { category: true }, orderBy: asc(P.name) }),
+    db.query.products.findMany({ with: { category: true, variants: true }, orderBy: asc(P.name) }),
   ]);
   products.sort((a, b) => a.category.sortOrder - b.category.sortOrder || a.name.localeCompare(b.name));
   return (
@@ -34,7 +34,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               <td>{o.createdAt.toLocaleDateString("en-US")}</td>
               <td>{o.email}<br /><span className="muted">{o.userId ? "Account" : "Guest"}{o.phone ? ` · ${o.phone}` : ""}</span></td>
               <td style={{ fontSize: 14 }}>{o.shipName}<br />{o.shipLine1}{o.shipLine2 ? `, ${o.shipLine2}` : ""}<br />{o.shipCity}, {o.shipState} {o.shipPostal}</td>
-              <td style={{ fontSize: 14 }}>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</td>
+              <td style={{ fontSize: 14 }}>{o.items.map((i) => `${i.quantity} × ${i.name}${i.size ? ` (${i.size})` : ""}`).join(", ")}</td>
               <td>{formatUSD(o.totalCents)}</td>
               <td>
                 <form action={setOrderStatus} style={{ display: "flex", gap: 6 }}>
@@ -52,20 +52,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
       <h3 style={{ fontSize: 20, margin: "40px 0 8px" }}>Products ({products.length})</h3>
       <div className="table-wrap"><table className="table">
-        <thead><tr><th></th><th>Name</th><th>Aisle</th><th>Size</th><th>Price</th><th>Stock</th><th>Shown</th><th></th></tr></thead>
-        <tbody>{products.map((p) => (
-          <tr key={p.id}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <td><img src={p.image || "/images/pantry.png"} alt="" width={40} height={40} /></td>
-            <td>{p.name}{p.featured ? " ★" : ""}</td>
-            <td>{p.category.name}</td>
-            <td>{p.size}</td>
-            <td>{formatUSD(p.priceCents)}</td>
-            <td>{p.stock ?? "—"}</td>
-            <td>{p.active ? "Yes" : "Hidden"}</td>
-            <td><Link href={`/admin/products/${p.id}`}>Edit</Link></td>
-          </tr>
-        ))}</tbody>
+        <thead><tr><th></th><th>Name</th><th>Aisle</th><th>Sizes &amp; prices</th><th>Shown</th><th></th></tr></thead>
+        <tbody>{products.map((p) => {
+          const sizes = [...p.variants].sort((a, b) => a.sortOrder - b.sortOrder || a.priceCents - b.priceCents);
+          return (
+            <tr key={p.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <td><img src={p.image || "/images/pantry.png"} alt="" width={40} height={40} /></td>
+              <td>{p.name}{p.featured ? " ★" : ""}</td>
+              <td>{p.category.name}</td>
+              <td style={{ fontSize: 14 }}>
+                {sizes.length === 0 ? "—" : sizes.map((s) => `${s.label} ${formatUSD(s.priceCents)}${s.stock !== null ? ` (${s.stock})` : ""}`).join(" · ")}
+              </td>
+              <td>{p.active ? "Yes" : "Hidden"}</td>
+              <td><Link href={`/admin/products/${p.id}`}>Edit</Link></td>
+            </tr>
+          );
+        })}</tbody>
       </table></div>
     </main>
   );

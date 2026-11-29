@@ -3,7 +3,7 @@ import { z } from "zod";
 import type Stripe from "stripe";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { orderItems, orders, products as P } from "@/db/schema";
+import { orderItems, orders, products as P, productVariants as V } from "@/db/schema";
 import { stripe } from "@/lib/stripe";
 import { currentUser } from "@/lib/session";
 import { shippingConfig, siteUrl } from "@/lib/site";
@@ -16,18 +16,21 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Your cart looks empty or invalid." }, { status: 400 });
 
-  // Prices always come from the database, never from the browser.
+  // Prices and stock always come from the database, never from the browser.
+  // Cart items are keyed by variant (size) id.
   const ids = parsed.data.items.map((i) => i.id);
-  const products = await db.select().from(P).where(and(inArray(P.id, ids), eq(P.active, true)));
+  const rows = await db.select({ variant: V, product: P }).from(V)
+    .innerJoin(P, eq(V.productId, P.id))
+    .where(and(inArray(V.id, ids), eq(V.active, true), eq(P.active, true)));
   const lines = parsed.data.items
-    .map((i) => ({ qty: i.qty, product: products.find((p) => p.id === i.id) }))
-    .filter((l): l is { qty: number; product: (typeof products)[number] } => !!l.product);
+    .map((i) => ({ qty: i.qty, ...rows.find((r) => r.variant.id === i.id) }))
+    .filter((l): l is { qty: number; variant: (typeof rows)[number]["variant"]; product: (typeof rows)[number]["product"] } => !!l.variant);
 
   if (lines.length === 0) return NextResponse.json({ error: "Those items are no longer available." }, { status: 400 });
-  const soldOut = lines.find((l) => l.product.stock !== null && l.product.stock < l.qty);
-  if (soldOut) return NextResponse.json({ error: `Only ${soldOut.product.stock} left of ${soldOut.product.name}.` }, { status: 400 });
+  const soldOut = lines.find((l) => l.variant.stock !== null && l.variant.stock < l.qty);
+  if (soldOut) return NextResponse.json({ error: `Only ${soldOut.variant.stock} left of ${soldOut.product.name} (${soldOut.variant.label}).` }, { status: 400 });
 
-  const subtotal = lines.reduce((n, l) => n + l.qty * l.product.priceCents, 0);
+  const subtotal = lines.reduce((n, l) => n + l.qty * l.variant.priceCents, 0);
   const ship = shippingConfig();
   const user = await currentUser();
 
@@ -36,7 +39,8 @@ export async function POST(req: Request) {
       userId: user?.id, email: user?.email, subtotalCents: subtotal, totalCents: subtotal,
     }).returning();
     await tx.insert(orderItems).values(lines.map((l) => ({
-      orderId: o.id, productId: l.product.id, name: l.product.name, unitPriceCents: l.product.priceCents, quantity: l.qty,
+      orderId: o.id, productId: l.product.id, variantId: l.variant.id, name: l.product.name, size: l.variant.label,
+      unitPriceCents: l.variant.priceCents, quantity: l.qty,
     })));
     return o;
   });
@@ -62,10 +66,9 @@ export async function POST(req: Request) {
         quantity: l.qty,
         price_data: {
           currency: "usd",
-          unit_amount: l.product.priceCents,
+          unit_amount: l.variant.priceCents,
           product_data: {
-            name: l.product.name,
-            ...(l.product.size ? { description: l.product.size } : {}),
+            name: `${l.product.name} (${l.variant.label})`,
             // Stripe can only show images from a public https URL.
             ...(site.startsWith("https") && l.product.image ? { images: [absolute(l.product.image)] } : {}),
           },

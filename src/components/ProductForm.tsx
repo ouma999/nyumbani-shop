@@ -1,26 +1,61 @@
 import Link from "next/link";
-import type { Category, Product } from "@/db/schema";
+import type { Category, Product, Variant } from "@/db/schema";
 import { saveProduct } from "@/lib/admin-actions";
 import { Alert } from "./Alert";
 
-export function ProductForm({ product, categories, error }: { product?: Product; categories: Category[]; error?: string }) {
+const SPARE_ROWS = 3;
+
+function SizeRow({ index, variant }: { index: number; variant?: Variant }) {
+  return (
+    <div className="row" style={{ alignItems: "flex-end" }}>
+      {variant && <input type="hidden" name={`variant_id_${index}`} value={variant.id} />}
+      <div className="field">
+        <label htmlFor={`variant_label_${index}`}>Size</label>
+        <input id={`variant_label_${index}`} name={`variant_label_${index}`} placeholder="e.g. 500 g" defaultValue={variant?.label} />
+      </div>
+      <div className="field">
+        <label htmlFor={`variant_price_${index}`}>Price (USD)</label>
+        <input id={`variant_price_${index}`} name={`variant_price_${index}`} type="number" step="0.01" min="0.5"
+          defaultValue={variant ? (variant.priceCents / 100).toFixed(2) : ""} />
+      </div>
+      <div className="field">
+        <label htmlFor={`variant_stock_${index}`}>Stock (blank = don&apos;t track)</label>
+        <input id={`variant_stock_${index}`} name={`variant_stock_${index}`} type="number" min="0" defaultValue={variant?.stock ?? ""} />
+      </div>
+      {variant && (
+        <label className="check" style={{ height: 44, display: "flex", alignItems: "center" }}>
+          <input type="checkbox" name={`variant_remove_${index}`} /> Remove
+        </label>
+      )}
+    </div>
+  );
+}
+
+export function ProductForm({ product, variants = [], categories, error }: {
+  product?: Product; variants?: Variant[]; categories: Category[]; error?: string;
+}) {
+  const sorted = [...variants].sort((a, b) => a.sortOrder - b.sortOrder || a.priceCents - b.priceCents);
+  const rows = sorted.length ? sorted : [];
   return (
     <form action={saveProduct} className="form" style={{ maxWidth: 640 }}>
       <Alert error={error} />
       {product && <input type="hidden" name="id" value={product.id} />}
       <div className="field"><label htmlFor="name">Product name</label><input id="name" name="name" defaultValue={product?.name} required /></div>
-      <div className="row">
-        <div className="field"><label htmlFor="categoryId">Aisle</label>
-          <select id="categoryId" name="categoryId" defaultValue={product?.categoryId} required>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <div className="field"><label htmlFor="size">Size</label><input id="size" name="size" placeholder="e.g. 2 kg" defaultValue={product?.size} /></div>
+      <div className="field"><label htmlFor="categoryId">Aisle</label>
+        <select id="categoryId" name="categoryId" defaultValue={product?.categoryId} required>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
       </div>
-      <div className="row">
-        <div className="field"><label htmlFor="price">Price (USD)</label><input id="price" name="price" type="number" step="0.01" min="0.5" defaultValue={product ? (product.priceCents / 100).toFixed(2) : ""} required /></div>
-        <div className="field"><label htmlFor="stock">Stock (blank = don&apos;t track)</label><input id="stock" name="stock" type="number" min="0" defaultValue={product?.stock ?? ""} /></div>
-      </div>
+
+      <fieldset style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <legend style={{ fontWeight: 700 }}>Sizes &amp; prices</legend>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Add one row per size this product comes in (e.g. 500 g, 1 kg). Each needs a name and a price of at least $0.50.
+        </p>
+        {rows.map((v, i) => <SizeRow key={v.id} index={i} variant={v} />)}
+        {Array.from({ length: SPARE_ROWS }).map((_, i) => <SizeRow key={`spare-${i}`} index={rows.length + i} />)}
+      </fieldset>
+
       <div className="field">
         <label htmlFor="image">Image</label>
         <input id="image" name="image" placeholder="/images/your-photo.jpg or https://…" defaultValue={product?.image} />

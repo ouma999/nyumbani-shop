@@ -50,6 +50,16 @@ export const products = pgTable("products", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
+export const productVariants = pgTable("product_variants", {
+  id: id(),
+  productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  priceCents: integer("price_cents").notNull(),
+  stock: integer("stock"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
 export const orderStatus = pgEnum("order_status", ["PENDING", "PAID", "SHIPPED", "CANCELLED"]);
 
 export const orders = pgTable("orders", {
@@ -78,14 +88,20 @@ export const orderItems = pgTable("order_items", {
   id: id(),
   orderId: text("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
   productId: text("product_id").notNull().references(() => products.id),
+  variantId: text("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
   name: text("name").notNull(),
+  size: text("size").notNull().default(""),
   unitPriceCents: integer("unit_price_cents").notNull(),
   quantity: integer("quantity").notNull(),
 });
 
 export const categoriesRelations = relations(categories, ({ many }) => ({ products: many(products) }));
-export const productsRelations = relations(products, ({ one }) => ({
+export const productsRelations = relations(products, ({ one, many }) => ({
   category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
+  variants: many(productVariants),
+}));
+export const productVariantsRelations = relations(productVariants, ({ one }) => ({
+  product: one(products, { fields: [productVariants.productId], references: [products.id] }),
 }));
 export const ordersRelations = relations(orders, ({ many, one }) => ({
   items: many(orderItems),
@@ -94,8 +110,10 @@ export const ordersRelations = relations(orders, ({ many, one }) => ({
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),
   product: one(products, { fields: [orderItems.productId], references: [products.id] }),
+  variant: one(productVariants, { fields: [orderItems.variantId], references: [productVariants.id] }),
 }));
 
 export type Product = typeof products.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Variant = typeof productVariants.$inferSelect;

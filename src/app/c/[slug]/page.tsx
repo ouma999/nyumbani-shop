@@ -4,6 +4,7 @@ import { and, asc, desc, eq, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { categories as C, products as P } from "@/db/schema";
 import { ProductCard } from "@/components/ProductCard";
+import { withSizes } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,10 @@ export default async function CategoryPage({ params, searchParams }: {
   const { sort = "popular" } = await searchParams;
   const category = await db.query.categories.findFirst({ where: eq(C.slug, slug) });
   if (!category) notFound();
-  const products = await db.select().from(P)
+  const productsRaw = await db.select().from(P)
     .where(and(eq(P.categoryId, category.id), eq(P.active, true)))
     .orderBy(SORTS[sort] ?? SORTS.popular, asc(P.name));
+  const products = await withSizes(productsRaw);
   const light = category.color.toUpperCase() === "#F0B429";
 
   return (

@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { products as P } from "@/db/schema";
-import { formatUSD } from "@/lib/money";
-import { AddWithQty } from "@/components/AddToCart";
+import { withSizes, withSizesOne } from "@/lib/catalog";
+import { SizePicker } from "@/components/SizePicker";
 import { ProductCard } from "@/components/ProductCard";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +17,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = await db.query.products.findFirst({ where: eq(P.slug, slug), with: { category: true } });
-  if (!p || !p.active) notFound();
-  const related = await db.select().from(P)
+  const product = await db.query.products.findFirst({ where: eq(P.slug, slug), with: { category: true } });
+  if (!product || !product.active) notFound();
+  const p = await withSizesOne(product);
+  const relatedRaw = await db.select().from(P)
     .where(and(eq(P.categoryId, p.categoryId), eq(P.active, true), ne(P.id, p.id))).limit(6);
-  const soldOut = p.stock !== null && p.stock <= 0;
+  const related = await withSizes(relatedRaw);
 
   return (
     <main className="wrap">
@@ -33,13 +34,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
         <div className="product-info">
           <h1>{p.name}</h1>
-          <div className="muted">{p.size}</div>
-          <div className="price" style={{ fontSize: 28 }}>{formatUSD(p.priceCents)}</div>
           {p.description && <p style={{ margin: 0, lineHeight: 1.6 }}>{p.description}</p>}
-          {soldOut ? (
-            <div className="alert alert-error">Sold out. More arriving with the next shipment.</div>
+          {p.sizes.length > 0 ? (
+            <SizePicker product={{ id: p.id, slug: p.slug, name: p.name, image: p.image }} sizes={p.sizes} />
           ) : (
-            <AddWithQty item={{ id: p.id, slug: p.slug, name: p.name, size: p.size, image: p.image, priceCents: p.priceCents }} />
+            <div className="alert alert-error">Sold out. More arriving with the next shipment.</div>
           )}
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>Ships from Dallas, TX. Guest checkout available.</p>
         </div>

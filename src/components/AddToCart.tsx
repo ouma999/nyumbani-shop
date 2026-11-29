@@ -20,20 +20,3 @@ export function AddButton({ item }: { item: Item }) {
   );
 }
 
-export function AddWithQty({ item }: { item: Item }) {
-  const { add } = useCart();
-  const [qty, setQty] = useState(1);
-  const [done, setDone] = useState(false);
-  return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-      <div className="qty">
-        <button onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity">−</button>
-        <span aria-live="polite">{qty}</span>
-        <button onClick={() => setQty(Math.min(99, qty + 1))} aria-label="Increase quantity">+</button>
-      </div>
-      <button className="btn" onClick={() => { add(item, qty); setDone(true); setTimeout(() => setDone(false), 1500); }}>
-        {done ? "Added to cart ✓" : "Add to cart"}
-      </button>
-    </div>
-  );
-}

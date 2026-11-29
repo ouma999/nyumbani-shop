@@ -15,14 +15,14 @@ export default async function EditProduct({ params, searchParams }: {
   const { id } = await params;
   const { error } = await searchParams;
   const [product, categories] = await Promise.all([
-    db.query.products.findFirst({ where: eq(P.id, id) }),
+    db.query.products.findFirst({ where: eq(P.id, id), with: { variants: true } }),
     db.select().from(C).orderBy(asc(C.sortOrder)),
   ]);
   if (!product) notFound();
   return (
     <main className="wrap">
       <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 20 }}>Edit {product.name}</h1>
-      <ProductForm product={product} categories={categories} error={error} />
+      <ProductForm product={product} variants={product.variants} categories={categories} error={error} />
     </main>
   );
 }

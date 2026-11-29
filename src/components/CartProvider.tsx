@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export type CartItem = { id: string; slug: string; name: string; size: string; image: string; priceCents: number; qty: number };
+// `id` is the size/variant id (what the cart is keyed by); `productId` is the parent product.
+export type CartItem = { id: string; productId: string; slug: string; name: string; size: string; image: string; priceCents: number; qty: number };
 
 type Cart = {
   items: CartItem[];
@@ -15,7 +16,9 @@ type Cart = {
 };
 
 const CartContext = createContext<Cart | null>(null);
-const KEY = "nyumbani_cart_v1";
+// Bumped to v2 when carts became keyed by size/variant id instead of product id,
+// so an old cart (which would checkout against the wrong size) is simply dropped.
+const KEY = "nyumbani_cart_v2";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
