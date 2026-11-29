@@ -15,7 +15,7 @@ async function guard() {
 const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-type VariantRow = { id?: string; label: string; priceCents: number; stock: number | null; sortOrder: number };
+type VariantRow = { id?: string; label: string; priceCents: number; stock: number | null; image: string | null; sortOrder: number };
 
 // Reads the "Sizes & prices" rows the form posted (variant_label_0, variant_price_0, ...),
 // however many rows were rendered, and sorts out what to keep, insert and delete.
@@ -30,6 +30,7 @@ function parseVariants(form: FormData, back: string) {
     label: str(form, `variant_label_${i}`),
     price: str(form, `variant_price_${i}`),
     stock: str(form, `variant_stock_${i}`),
+    image: str(form, `variant_image_${i}`),
     remove: form.get(`variant_remove_${i}`) === "on",
     sortOrder: i,
   }));
@@ -38,7 +39,7 @@ function parseVariants(form: FormData, back: string) {
   const toDelete: string[] = [];
   for (const r of rows) {
     if (r.id && r.remove) { toDelete.push(r.id); continue; }
-    const blank = r.label === "" && r.price === "";
+    const blank = r.label === "" && r.price === "" && r.image === "";
     if (blank) { if (r.id) toDelete.push(r.id); continue; } // cleared an existing row = remove it; empty spare = ignore
     if (!r.label || !(Number(r.price) >= 0.5)) {
       redirect(`${back}?error=${encodeURIComponent("Each size needs a name and a price of at least $0.50.")}`);
@@ -46,6 +47,7 @@ function parseVariants(form: FormData, back: string) {
     active.push({
       id: r.id, label: r.label, priceCents: toCents(r.price), sortOrder: r.sortOrder,
       stock: r.stock === "" ? null : Math.max(0, Math.floor(Number(r.stock))),
+      image: r.image || null,
     });
   }
   if (active.length === 0) redirect(`${back}?error=${encodeURIComponent("Add at least one size.")}`);
@@ -92,10 +94,10 @@ export async function saveProduct(form: FormData) {
     if (toDelete.length) await tx.delete(productVariants).where(inArray(productVariants.id, toDelete));
     for (const v of active) {
       if (v.id) {
-        await tx.update(productVariants).set({ label: v.label, priceCents: v.priceCents, stock: v.stock, sortOrder: v.sortOrder })
+        await tx.update(productVariants).set({ label: v.label, priceCents: v.priceCents, stock: v.stock, image: v.image, sortOrder: v.sortOrder })
           .where(eq(productVariants.id, v.id));
       } else {
-        await tx.insert(productVariants).values({ productId: productId!, label: v.label, priceCents: v.priceCents, stock: v.stock, sortOrder: v.sortOrder });
+        await tx.insert(productVariants).values({ productId: productId!, label: v.label, priceCents: v.priceCents, stock: v.stock, image: v.image, sortOrder: v.sortOrder });
       }
     }
   });

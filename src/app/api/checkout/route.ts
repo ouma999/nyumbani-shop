@@ -62,18 +62,21 @@ export async function POST(req: Request) {
   try {
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
-      line_items: lines.map((l) => ({
-        quantity: l.qty,
-        price_data: {
-          currency: "usd",
-          unit_amount: l.variant.priceCents,
-          product_data: {
-            name: `${l.product.name} (${l.variant.label})`,
-            // Stripe can only show images from a public https URL.
-            ...(site.startsWith("https") && l.product.image ? { images: [absolute(l.product.image)] } : {}),
+      line_items: lines.map((l) => {
+        const img = l.variant.image || l.product.image;
+        return {
+          quantity: l.qty,
+          price_data: {
+            currency: "usd",
+            unit_amount: l.variant.priceCents,
+            product_data: {
+              name: `${l.product.name} (${l.variant.label})`,
+              // Stripe can only show images from a public https URL.
+              ...(site.startsWith("https") && img ? { images: [absolute(img)] } : {}),
+            },
           },
-        },
-      })),
+        };
+      }),
       customer_email: user?.email,
       shipping_address_collection: { allowed_countries: ["US"] },
       shipping_options: shippingOptions,

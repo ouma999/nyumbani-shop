@@ -22,6 +22,16 @@ function SizeRow({ index, variant }: { index: number; variant?: Variant }) {
         <label htmlFor={`variant_stock_${index}`}>Stock (blank = don&apos;t track)</label>
         <input id={`variant_stock_${index}`} name={`variant_stock_${index}`} type="number" min="0" defaultValue={variant?.stock ?? ""} />
       </div>
+      <div className="field">
+        <label htmlFor={`variant_image_${index}`}>Image (optional)</label>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input id={`variant_image_${index}`} name={`variant_image_${index}`} placeholder="/images/your-photo.jpg" defaultValue={variant?.image ?? ""} style={{ flex: 1 }} />
+          {variant?.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={variant.image} alt="" width={40} height={40} style={{ borderRadius: 6, objectFit: "contain", background: "var(--soft)", flexShrink: 0 }} />
+          )}
+        </div>
+      </div>
       {variant && (
         <label className="check" style={{ height: 44, display: "flex", alignItems: "center" }}>
           <input type="checkbox" name={`variant_remove_${index}`} /> Remove

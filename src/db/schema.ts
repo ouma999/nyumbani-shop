@@ -56,6 +56,7 @@ export const productVariants = pgTable("product_variants", {
   label: text("label").notNull(),
   priceCents: integer("price_cents").notNull(),
   stock: integer("stock"),
+  image: text("image"),
   sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });

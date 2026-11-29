@@ -4,7 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { products as P } from "@/db/schema";
 import { withSizes, withSizesOne } from "@/lib/catalog";
-import { SizePicker } from "@/components/SizePicker";
+import { ProductView } from "@/components/ProductView";
 import { ProductCard } from "@/components/ProductCard";
 
 export const dynamic = "force-dynamic";
@@ -27,22 +27,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <main className="wrap">
       <div className="crumbs"><Link href="/">Home</Link> / <Link href={`/c/${p.category.slug}`}>{p.category.name}</Link> / {p.name}</div>
-      <div className="product">
-        <div className="product-img">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.image || "/images/pantry.png"} alt={p.name} />
-        </div>
-        <div className="product-info">
-          <h1>{p.name}</h1>
-          {p.description && <p style={{ margin: 0, lineHeight: 1.6 }}>{p.description}</p>}
-          {p.sizes.length > 0 ? (
-            <SizePicker product={{ id: p.id, slug: p.slug, name: p.name, image: p.image }} sizes={p.sizes} />
-          ) : (
-            <div className="alert alert-error">Sold out. More arriving with the next shipment.</div>
-          )}
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Ships from Dallas, TX. Guest checkout available.</p>
-        </div>
-      </div>
+      <ProductView product={{ id: p.id, slug: p.slug, name: p.name, image: p.image, description: p.description }} sizes={p.sizes} />
       {related.length > 0 && (
         <section className="section">
           <div className="section-head"><h2>More from {p.category.name}</h2><Link href={`/c/${p.category.slug}`}>View all</Link></div>
